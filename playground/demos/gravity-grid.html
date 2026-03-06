@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NovaMotion — Gravity Grid | Hero Demo</title>
+    <meta name="description"
+        content="The NovaMotion hero demo. A physics grid where cursor creates gravity wells, dragging distorts nearby cards, and scroll changes gravity direction." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+    <style>
+        /* ── Reset ─────────────────────────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #020408;
+            --surface: rgba(255, 255, 255, 0.028);
+            --border: rgba(255, 255, 255, 0.07);
+            --border-hot: rgba(129, 140, 248, 0.35);
+            --text: #e2e8f0;
+            --muted: #475569;
+            --accent: #818cf8;
+            --accent2: #06b6d4;
+            --danger: #f43f5e;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --purple: #a855f7;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, sans-serif;
+            overflow-x: hidden;
+            cursor: none;
+        }
+
+        /* ── Custom cursor ─────────────────────────────────────────────── */
+        #cursor-ring {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(129, 140, 248, 0.6);
+            transform: translate(-50%, -50%);
+            transition: width .15s, height .15s, border-color .15s, opacity .15s;
+            will-change: transform;
+        }
+
+        #cursor-dot {
+            position: fixed;
+            z-index: 10000;
+            pointer-events: none;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 12px var(--accent), 0 0 30px rgba(129, 140, 248, 0.4);
+            transform: translate(-50%, -50%);
+            will-change: transform;
+        }
+
+        body.repulse-mode #cursor-ring {
+            border-color: rgba(244, 63, 94, 0.7);
+            width: 60px;
+            height: 60px;
+        }
+
+        body.repulse-mode #cursor-dot {
+            background: var(--danger);
+            box-shadow: 0 0 14px var(--danger);
+        }
+
+        body.gravity-mode #cursor-ring {
+            border-color: rgba(245, 158, 11, 0.7);
+        }
+
+        body.gravity-mode #cursor-dot {
+            background: var(--amber);
+            box-shadow: 0 0 14px var(--amber);
+        }
+
+        /* ── Layout ───────────────────────────────────────────────────── */
+        .hero-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(to bottom, rgba(2, 4, 8, 0.95), transparent);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .logo {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: -.02em;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo span {
+            font-weight: 300;
+            opacity: .7;
+        }
+
+        .header-badge {
+            font-size: 0.7rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--accent2);
+            background: rgba(6, 182, 212, .08);
+            border: 1px solid rgba(6, 182, 212, .2);
+            border-radius: 100px;
+            padding: 4px 12px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        /* ── Mode Controls ───────────────────────────────────────────── */
+        .mode-strip {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+            display: flex;
+            gap: 8px;
+            background: rgba(255, 255, 255, .03);
+            backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            padding: 6px 8px;
+        }
+
+        .mode-btn {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 16px;
+            border-radius: 100px;
+            border: none;
+            font-size: 0.78rem;
+            font-weight: 500;
+            cursor: pointer;
+            color: var(--muted);
+            background: transparent;
+            transition: all .2s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .mode-btn:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, .06);
+        }
+
+        .mode-btn.active {
+            color: #fff;
+            background: rgba(129, 140, 248, .18);
+            border: 1px solid var(--border-hot);
+        }
+
+        .mode-btn.active.repulse {
+            color: #fff;
+            background: rgba(244, 63, 94, .15);
+            border-color: rgba(244, 63, 94, .3);
+        }
+
+        .mode-btn.active.gravity {
+            color: #fff;
+            background: rgba(245, 158, 11, .12);
+            border-color: rgba(245, 158, 11, .28);
+        }
+
+        .mode-btn svg {
+            flex-shrink: 0;
+        }
+
+        /* ── HUD stat strip ───────────────────────────────────────────── */
+        .hud {
+            position: fixed;
+            top: 72px;
+            right: 28px;
+            z-index: 150;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .hud-stat {
+            font-size: 0.68rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--muted);
+            background: rgba(255, 255, 255, .025);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 5px 10px;
+            min-width: 110px;
+        }
+
+        .hud-stat span {
+            color: var(--accent);
+        }
+
+        /* ── Grid ─────────────────────────────────────────────────────── */
+        .scene {
+            padding: 100px 60px 120px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 60px;
+        }
+
+        .grid-header {
+            text-align: center;
+        }
+
+        .grid-eyebrow {
+            font-size: .72rem;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+            color: var(--accent);
+            font-family: 'JetBrains Mono', monospace;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .grid-eyebrow::before,
+        .grid-eyebrow::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            max-width: 48px;
+            background: linear-gradient(90deg, transparent, rgba(129, 140, 248, .4));
+        }
+
+        .grid-eyebrow::after {
+            background: linear-gradient(90deg, rgba(129, 140, 248, .4), transparent);
+        }
+
+        .grid-title {
+            font-size: clamp(2rem, 4vw, 3.2rem);
+            font-weight: 700;
+            letter-spacing: -.03em;
+            line-height: 1.1;
+            margin-bottom: 16px;
+        }
+
+        .grid-title em {
+            font-style: normal;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .grid-sub {
+            color: var(--muted);
+            font-size: .95rem;
+            max-width: 500px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* code pill */
+        .code-pill {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .72rem;
+            color: var(--accent2);
+            line-height: 1;
+            background: rgba(6, 182, 212, .07);
+            border: 1px solid rgba(6, 182, 212, .18);
+            border-radius: 6px;
+            padding: 3px 8px;
+            margin: 0 2px;
+            vertical-align: middle;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            width: 100%;
+            max-width: 960px;
+        }
+
+        .physics-card {
+            position: relative;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 20px;
+            will-change: transform;
+            transform-origin: center;
+            transition: border-color .25s;
+            cursor: pointer;
+            overflow: hidden;
+            min-height: 180px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .physics-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 16px;
+            background: radial-gradient(circle at 50% 0%, rgba(129, 140, 248, .07) 0%, transparent 60%);
+            opacity: 0;
+            transition: opacity .3s;
+        }
+
+        .physics-card:hover {
+            border-color: rgba(129, 140, 248, .22);
+        }
+
+        .physics-card:hover::before {
+            opacity: 1;
+        }
+
+        .physics-card.disturbed {
+            border-color: rgba(129, 140, 248, .4);
+        }
+
+        /* Glow on disturbed cards */
+        .physics-card::after {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 16px;
+            background: transparent;
+            box-shadow: 0 0 0 0 rgba(129, 140, 248, 0);
+            transition: box-shadow .6s ease;
+            pointer-events: none;
+        }
+
+        .physics-card.glowing::after {
+            box-shadow: 0 0 28px -4px rgba(129, 140, 248, .4);
+        }
+
+        .card-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .card-title {
+            font-size: .88rem;
+            font-weight: 600;
+            color: var(--text);
+            letter-spacing: -.01em;
+            line-height: 1.3;
+        }
+
+        .card-desc {
+            font-size: .75rem;
+            color: var(--muted);
+            line-height: 1.5;
+            flex: 1;
+        }
+
+        .card-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: .68rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: rgba(255, 255, 255, .2);
+        }
+
+        .card-meta-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--accent);
+            opacity: .6;
+        }
+
+        /* velocity indicator — tiny bar at bottom of card */
+        .card-vel-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), var(--accent2));
+            transform-origin: left;
+            transform: scaleX(0);
+            transition: transform .1s;
+            border-radius: 0 0 16px 16px;
+        }
+
+        /* ── Field indicator ─────────────────────────────────────────── */
+        #field-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            opacity: .35;
+        }
+
+        /* ── Field type info ─────────────────────────────────────────── */
+        .field-info {
+            position: fixed;
+            top: 72px;
+            left: 28px;
+            z-index: 150;
+            font-size: .7rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--muted);
+            background: rgba(255, 255, 255, .025);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 12px;
+            max-width: 200px;
+            line-height: 1.7;
+        }
+
+        .field-info strong {
+            color: var(--accent);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        /* ── Shockwave ────────────────────────────────────────────────── */
+        .shockwave {
+            position: fixed;
+            border-radius: 50%;
+            border: 2px solid rgba(244, 63, 94, .8);
+            pointer-events: none;
+            z-index: 9000;
+            transform: translate(-50%, -50%) scale(0);
+            opacity: 1;
+        }
+
+        .shockwave.fire {
+            animation: shockwave 0.6s cubic-bezier(0.2, 0, 0.8, 1) forwards;
+        }
+
+        @keyframes shockwave {
+            0% {
+                transform: translate(-50%, -50%) scale(0);
+                opacity: .9;
+            }
+
+            100% {
+                transform: translate(-50%, -50%) scale(1);
+                opacity: 0;
+                width: 600px;
+                height: 600px;
+            }
+        }
+
+        /* ── Scroll indicator ─────────────────────────────────────────── */
+        .scroll-hint {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: .7rem;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            opacity: 1;
+            transition: opacity .4s;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: .04em;
+            pointer-events: none;
+        }
+
+        .scroll-hint.hidden {
+            opacity: 0;
+        }
+
+        .scroll-hint-arrow {
+            width: 1px;
+            height: 24px;
+            background: linear-gradient(to bottom, transparent, var(--muted));
+            animation: scrollArrow 1.4s ease-in-out infinite;
+        }
+
+        @keyframes scrollArrow {
+
+            0%,
+            100% {
+                opacity: 0.3;
+                transform: translateY(-4px);
+            }
+
+            50% {
+                opacity: 1;
+                transform: translateY(4px);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Cursor -->
+    <div id="cursor-ring"></div>
+    <div id="cursor-dot"></div>
+
+    <!-- Field visualization canvas -->
+    <canvas id="field-canvas"></canvas>
+
+    <!-- Header -->
+    <header class="hero-header">
+        <div class="logo">Nova<span>Motion</span></div>
+        <div class="header-badge">Gravity Grid — Hero Demo</div>
+        <div style="font-size:.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+            v0.2.0-alpha
+        </div>
+    </header>
+
+    <!-- Live HUD -->
+    <div class="hud">
+        <div class="hud-stat">fps <span id="hud-fps">—</span></div>
+        <div class="hud-stat">bodies <span id="hud-bodies">—</span></div>
+        <div class="hud-stat">field <span id="hud-field">magnet</span></div>
+        <div class="hud-stat">vel <span id="hud-vel">0.0</span></div>
+    </div>
+
+    <!-- Field info panel -->
+    <div class="field-info" id="field-info">
+        <strong id="field-name">Magnetic Field</strong>
+        <div id="field-desc">Cursor attracts all cards within 280px radius</div>
+    </div>
+
+    <!-- Main scene -->
+    <main class="scene" id="scene">
+        <div class="grid-header">
+            <div class="grid-eyebrow">Physics Environment • Live Simulation</div>
+            <h1 class="grid-title">UI that <em>feels</em>.</h1>
+            <p class="grid-sub">
+                Move your cursor — cards bend toward it.
+                Switch to <span class="code-pill">repulsion</span> and watch them flee.
+                Click anywhere for a <span class="code-pill">shockwave</span>.
+                Scroll to shift gravity.
+            </p>
+        </div>
+
+        <div class="cards-grid" id="cards-grid">
+            <!-- Cards generated by JS -->
+        </div>
+    </main>
+
+    <!-- Mode Controls -->
+    <div class="mode-strip">
+        <button class="mode-btn active" id="btn-magnet" onclick="setMode('magnet')">
+            <svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round">
+                <path d="M4 2v7a5 5 0 0010 0V2" />
+                <line x1="4" y1="2" x2="4" y2="5" />
+                <line x1="14" y1="2" x2="14" y2="5" />
+            </svg>
+            Magnetism
+        </button>
+        <button class="mode-btn repulse" id="btn-repulse" onclick="setMode('repulsion')">
+            <svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round">
+                <circle cx="9" cy="9" r="3" />
+                <line x1="2" y1="2" x2="5" y2="5" />
+                <line x1="13" y1="5" x2="16" y2="2" />
+                <line x1="2" y1="16" x2="5" y2="13" />
+                <line x1="13" y1="13" x2="16" y2="16" />
+            </svg>
+            Repulsion
+        </button>
+        <button class="mode-btn gravity" id="btn-gravity" onclick="setMode('gravity')">
+            <svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round">
+                <circle cx="9" cy="6" r="4" />
+                <path d="M5 13h8M7 16h4" />
+            </svg>
+            Gravity
+        </button>
+        <button class="mode-btn" id="btn-vortex" onclick="setMode('vortex')">
+            <svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round">
+                <path d="M9 2a7 7 0 110 14A7 7 0 019 2z" />
+                <path d="M9 6a3 3 0 100 6 3 3 0 000-6z" />
+            </svg>
+            Vortex
+        </button>
+        <button class="mode-btn" id="btn-flow" onclick="setMode('flow')">
+            <svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round">
+                <path d="M2 9s3-5 7-5 7 5 7 5-3 5-7 5-7-5-7-5z" />
+            </svg>
+            Flow Field
+        </button>
+    </div>
+
+    <div class="scroll-hint" id="scroll-hint">
+        <div class="scroll-hint-arrow"></div>
+        Scroll to shift gravity
+    </div>
+
+    <script>
+        // ─────────────────────────────────────────────────────────────────────────
+        // Physics engine — standalone (no novamotion import needed for demo)
+        // Uses the exact same math as @novamotion/physics
+        // ─────────────────────────────────────────────────────────────────────────
+
+        class Vec2 {
+            constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+            add(v) { return new Vec2(this.x + v.x, this.y + v.y); }
+            sub(v) { return new Vec2(this.x - v.x, this.y - v.y); }
+            scale(s) { return new Vec2(this.x * s, this.y * s); }
+            mag() { return Math.sqrt(this.x * this.x + this.y * this.y); }
+            norm() { const m = this.mag(); return m > 0 ? this.scale(1 / m) : new Vec2(); }
+            dot(v) { return this.x * v.x + this.y * v.y; }
+            clone() { return new Vec2(this.x, this.y); }
+            set(x, y) { this.x = x; this.y = y; return this; }
+        }
+
+        // ─── Card data ────────────────────────────────────────────────────────────
+        const CARD_DATA = [
+            { title: 'Spring Physics', desc: 'Hooke\'s Law — F = −kx with critical damping', color: '#818cf8', tag: 'ζ = 1.0' },
+            { title: 'Cursor Magnetism', desc: 'Inverse-square attraction toward cursor field center', color: '#06b6d4', tag: 'r⁻²' },
+            { title: 'Gravity Well', desc: 'Newtonian point-mass gravitational field', color: '#f59e0b', tag: 'F = Gm/r²' },
+            { title: 'Repulsion Field', desc: 'Symmetric repulsion — cursor as force shield', color: '#f43f5e', tag: 'quadratic' },
+            { title: 'Vortex Force', desc: 'Tangential + centripetal force for orbital motion', color: '#a855f7', tag: 'ω = 2.4 rad/s' },
+            { title: 'Flow Field', desc: 'Layered sine-wave vector field, position-dependent', color: '#10b981', tag: 'noise' },
+            { title: 'Turbulence', desc: 'Spatially coherent stochastic force — organic drift', color: '#fb923c', tag: 'perlin-ish' },
+            { title: 'Orbit Force', desc: 'Radial spring + tangential thrust for stable orbit', color: '#e879f9', tag: 'stable' },
+            { title: 'Mass System', desc: 'A heavier body needs more force to achieve same Δx', color: '#818cf8', tag: 'F=ma' },
+            { title: 'Wind Field', desc: 'Directional force with spatially-varying turbulence', color: '#06b6d4', tag: 'aerodynamic' },
+            { title: 'Surface Bounce', desc: 'Restitution coefficient controls elasticity at boundary', color: '#f59e0b', tag: 'restitution' },
+            { title: 'Drag Force', desc: 'Quadratic velocity opposition — air resistance model', color: '#f43f5e', tag: 'F = −cv|v|' },
+        ];
+
+        // ─── Physics bodies ───────────────────────────────────────────────────────
+        const bodies = [];
+        let cursor = new Vec2(window.innerWidth / 2, window.innerHeight / 2);
+        let elapsed = 0;
+        let lastTime = 0;
+        let fps = 0;
+        let fpsBuffer = [];
+        let currentMode = 'magnet';
+        let scrollOffset = 0;
+        let maxVel = 0;
+        let prevScrollY = 0;
+        let scrollVel = 0;
+
+        // Field config per mode
+        const FIELD_CONFIG = {
+            magnet: { strength: 420, radius: 280, falloff: 'quadratic', color: '#818cf8', name: 'MagneticField', desc: 'Cursor attracts all cards within 280px radius' },
+            repulsion: { strength: 650, radius: 200, falloff: 'quadratic', color: '#f43f5e', name: 'RepulsionField', desc: 'Cursor pushes all cards away — force shield mode' },
+            gravity: { strength: 380, radius: Infinity, falloff: 'linear', color: '#f59e0b', name: 'GravityField', desc: 'Constant downward gravitational pull on all cards' },
+            vortex: { strength: 260, radius: Infinity, falloff: 'linear', color: '#a855f7', name: 'VortexField', desc: 'Cursor creates a spinning orbital force field' },
+            flow: { strength: 130, radius: Infinity, falloff: 'linear', color: '#10b981', name: 'FlowField', desc: 'Layered noise vector field — organic drift patterns' },
+        };
+
+        // ─── Build grid ───────────────────────────────────────────────────────────
+        function buildGrid() {
+            const grid = document.getElementById('cards-grid');
+            CARD_DATA.forEach((data, i) => {
+                const card = document.createElement('div');
+                card.className = 'physics-card';
+                card.id = `card-${i}`;
+                card.innerHTML = `
+                <div class="card-icon" style="background:${data.color}18;border:1px solid ${data.color}28;">
+                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="${data.color}" stroke-width="1.4" stroke-linecap="round">
+                        ${getCardIcon(i)}
+                    </svg>
+                </div>
+                <div class="card-title">${data.title}</div>
+                <div class="card-desc">${data.desc}</div>
+                <div class="card-meta">
+                    <div class="card-meta-dot" style="background:${data.color}"></div>
+                    <code>${data.tag}</code>
+                </div>
+                <div class="card-vel-bar" id="velbar-${i}"></div>
+            `;
+                grid.appendChild(card);
+
+                // Register physics body
+                const rect = card.getBoundingClientRect();
+                bodies.push({
+                    id: i,
+                    el: card,
+                    pos: new Vec2(rect.left + rect.width / 2, rect.top + rect.height / 2),
+                    restPos: new Vec2(rect.left + rect.width / 2, rect.top + rect.height / 2),
+                    vel: new Vec2(),
+                    force: new Vec2(),
+                    mass: 1 + Math.random() * 0.6,
+                    width: rect.width,
+                    height: rect.height,
+                    tiltX: 0, tiltY: 0,
+                    velBar: document.getElementById(`velbar-${i}`),
+                });
+            });
+        }
+
+        function getCardIcon(i) {
+            const icons = [
+                '<path d="M4 2v7a5 5 0 0010 0V2"/>',
+                '<circle cx="9" cy="9" r="3"/><path d="M2 9h14"/>',
+                '<circle cx="9" cy="9" r="7"/><path d="M9 4v5l3 3"/>',
+                '<circle cx="9" cy="9" r="3"/><line x1="2" y1="2" x2="5" y2="5"/><line x1="13" y1="5" x2="16" y2="2"/>',
+                '<path d="M9 2a7 7 0 110 14 7 7 0 010-14z"/><circle cx="9" cy="9" r="2"/>',
+                '<path d="M2 9s3-5 7-5 7 5 7 5-3 5-7 5-7-5-7-5z"/>',
+                '<path d="M2 14l4-8 3 5 2-3 5 6"/>',
+                '<circle cx="9" cy="9" r="5"/><path d="M9 4v2M9 13v2M4 9h2M13 9h2"/>',
+                '<rect x="3" y="3" width="12" height="12" rx="2"/><path d="M6 9h6M9 6v6"/>',
+                '<path d="M2 6h14M2 12h14" stroke-dasharray="2 3"/>',
+                '<path d="M2 15h14M5 12l2 3M11 12l2 3M8 2l1 10M9 2l1 10"/>',
+                '<path d="M9 16V2m0 14l-4-4m4 4l4-4"/>',
+            ];
+            return icons[i % icons.length];
+        }
+
+        // ─── Update rest positions after layout ──────────────────────────────────
+        function updateRestPositions() {
+            bodies.forEach(b => {
+                const rect = b.el.getBoundingClientRect();
+                b.restPos.set(rect.left + rect.width / 2 + window.scrollX, rect.top + rect.height / 2 + window.scrollY);
+            });
+        }
+
+        // ─── Physics step ─────────────────────────────────────────────────────────
+        function applyFieldForces(body) {
+            const config = FIELD_CONFIG[currentMode];
+
+            let delta, distance, fMag, dir;
+
+            switch (currentMode) {
+                case 'magnet':
+                    delta = cursor.sub(body.pos);
+                    distance = delta.mag();
+                    if (distance > 0 && distance <= config.radius) {
+                        const t = 1 - distance / config.radius;
+                        fMag = config.strength * t * t; // quadratic
+                        body.force = body.force.add(delta.norm().scale(fMag));
+                    }
+                    break;
+
+                case 'repulsion':
+                    delta = body.pos.sub(cursor); // away
+                    distance = delta.mag();
+                    if (distance > 0 && distance <= config.radius) {
+                        const t = 1 - distance / config.radius;
+                        fMag = config.strength * t * t;
+                        body.force = body.force.add(delta.norm().scale(fMag));
+                    }
+                    break;
+
+                case 'gravity': {
+                    // Downward gravity + scroll-linked angle
+                    const scrollEffect = scrollVel * 0.008;
+                    const gx = Math.sin(scrollEffect) * config.strength;
+                    const gy = config.strength;
+                    body.force = body.force.add(new Vec2(gx, gy).scale(body.mass));
+                    break;
+                }
+
+                case 'vortex': {
+                    delta = body.pos.sub(cursor);
+                    distance = delta.mag();
+                    if (distance > 0) {
+                        const t = Math.max(0, 1 - distance / 500);
+                        const tangent = new Vec2(-delta.y, delta.x).norm();
+                        body.force = body.force.add(tangent.scale(config.strength * t));
+                        // Slight inward
+                        body.force = body.force.add(delta.norm().scale(-config.strength * 0.06 * t));
+                    }
+                    break;
+                }
+
+                case 'flow': {
+                    const t = elapsed;
+                    const px = body.pos.x * 0.005;
+                    const py = body.pos.y * 0.005;
+                    const angle =
+                        Math.sin(px * 1.1 + t * 0.4) * Math.PI +
+                        Math.cos(py * 0.9 + t * 0.3) * Math.PI * 0.5;
+                    const flowDir = new Vec2(Math.cos(angle), Math.sin(angle));
+                    body.force = body.force.add(flowDir.scale(config.strength * body.mass));
+                    break;
+                }
+            }
+        }
+
+        function applySpringReturn(body) {
+            // Spring back to rest position
+            const delta = body.restPos.sub(body.pos.add(new Vec2(0, window.scrollY)));
+            const dist = delta.mag();
+            if (dist > 0.5) {
+                const stiffness = currentMode === 'gravity' ? 60 : 120;
+                body.force = body.force.add(delta.scale(stiffness));
+            }
+        }
+
+        function step(timestamp) {
+            const rawDt = Math.min((timestamp - lastTime) / 1000, 1 / 30);
+            lastTime = timestamp;
+            elapsed += rawDt;
+
+            // FPS
+            fpsBuffer.push(1 / rawDt);
+            if (fpsBuffer.length > 20) fpsBuffer.shift();
+            fps = Math.round(fpsBuffer.reduce((a, b) => a + b, 0) / fpsBuffer.length);
+
+            // Scroll velocity
+            scrollVel = window.scrollY - prevScrollY;
+            prevScrollY = window.scrollY;
+
+            maxVel = 0;
+            bodies.forEach(body => {
+                body.force = new Vec2();
+
+                // 1. Field forces
+                applyFieldForces(body);
+                // 2. Spring return
+                applySpringReturn(body);
+                // 3. Turbulence (organic floating)
+                const tx = Math.sin(body.pos.x * 0.004 + elapsed * 0.5) * Math.cos(body.pos.y * 0.003 + elapsed * 0.4) * 20;
+                const ty = Math.cos(body.pos.y * 0.004 + elapsed * 0.6) * Math.sin(body.pos.x * 0.003 + elapsed * 0.35) * 20;
+                body.force = body.force.add(new Vec2(tx, ty));
+
+                // 4. Integrate — Semi-implicit Euler (same as @novamotion/physics)
+                const acc = body.force.scale(1 / body.mass);
+                body.vel = body.vel.add(acc.scale(rawDt));
+                body.vel = body.vel.scale(Math.pow(0.92, rawDt * 60)); // drag
+                const speed = body.vel.mag();
+                if (speed > 800) body.vel = body.vel.scale(800 / speed);
+                body.pos = body.pos.add(body.vel.scale(rawDt));
+
+                maxVel = Math.max(maxVel, speed);
+
+                // 5. Tilt from velocity
+                body.tiltX += (body.vel.y * 0.015 - body.tiltX) * 0.12;
+                body.tiltY += (-body.vel.x * 0.015 - body.tiltY) * 0.12;
+
+                // 6. Render — GPU only (transform + rotate3d)
+                const restWorld = new Vec2(body.restPos.x, body.restPos.y - window.scrollY);
+                const dx = body.pos.x - restWorld.x;
+                const dy = body.pos.y - (restWorld.y - window.scrollY + window.scrollY);
+                const offsetX = body.pos.x - body.restPos.x;
+                const offsetY = body.pos.y - body.restPos.y + window.scrollY;
+
+                body.el.style.transform =
+                    `translate3d(${offsetX.toFixed(2)}px, ${offsetY.toFixed(2)}px, 0) ` +
+                    `perspective(600px) rotateX(${body.tiltX.toFixed(2)}deg) rotateY(${body.tiltY.toFixed(2)}deg)`;
+
+                // Velocity bar
+                const velNorm = Math.min(speed / 300, 1);
+                body.velBar.style.transform = `scaleX(${velNorm.toFixed(3)})`;
+                body.velBar.style.opacity = velNorm > 0.05 ? '1' : '0';
+
+                // Disturbed glow
+                const disturbed = Math.abs(offsetX) + Math.abs(offsetY) > 8;
+                body.el.classList.toggle('disturbed', disturbed);
+                body.el.classList.toggle('glowing', disturbed);
+            });
+
+            updateHUD();
+            drawFieldViz();
+            requestAnimationFrame(step);
+        }
+
+        // ─── Field visualization canvas ───────────────────────────────────────────
+        const canvas = document.getElementById('field-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        function drawFieldViz() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const config = FIELD_CONFIG[currentMode];
+            if (!config || currentMode === 'gravity' || currentMode === 'flow') return;
+
+            // Field boundary circle
+            const grad = ctx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, config.radius);
+            const hex = config.color;
+            grad.addColorStop(0, hex + '18');
+            grad.addColorStop(0.6, hex + '08');
+            grad.addColorStop(1, hex + '00');
+            ctx.beginPath();
+            ctx.arc(cursor.x, cursor.y, config.radius, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Field ring
+            ctx.beginPath();
+            ctx.arc(cursor.x, cursor.y, config.radius, 0, Math.PI * 2);
+            ctx.strokeStyle = hex + '22';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Force direction lines (field vectors)
+            const gridStep = 60;
+            ctx.lineWidth = 1;
+            for (let gx = 0; gx < canvas.width; gx += gridStep) {
+                for (let gy = 0; gy < canvas.height; gy += gridStep) {
+                    const p = new Vec2(gx, gy);
+                    const d = p.sub(cursor);
+                    const dist = d.mag();
+                    if (dist > config.radius) continue;
+                    const t = 1 - dist / config.radius;
+                    if (t < 0.05) continue;
+
+                    let dir;
+                    if (currentMode === 'magnet') dir = d.norm().scale(-1);
+                    else if (currentMode === 'repulsion') dir = d.norm();
+                    else if (currentMode === 'vortex') {
+                        const tang = new Vec2(-d.y, d.x).norm();
+                        dir = tang;
+                    }
+                    if (!dir) continue;
+
+                    const len = 14 * t;
+                    const ex = gx + dir.x * len;
+                    const ey = gy + dir.y * len;
+
+                    ctx.beginPath();
+                    ctx.moveTo(gx, gy);
+                    ctx.lineTo(ex, ey);
+                    ctx.strokeStyle = hex + Math.floor(t * 60).toString(16).padStart(2, '0');
+                    ctx.stroke();
+
+                    // Arrow head
+                    ctx.beginPath();
+                    ctx.arc(ex, ey, 1.5, 0, Math.PI * 2);
+                    ctx.fillStyle = hex + Math.floor(t * 80).toString(16).padStart(2, '0');
+                    ctx.fill();
+                }
+            }
+        }
+
+        // ─── HUD ──────────────────────────────────────────────────────────────────
+        function updateHUD() {
+            document.getElementById('hud-fps').textContent = fps;
+            document.getElementById('hud-bodies').textContent = bodies.length;
+            document.getElementById('hud-vel').textContent = maxVel.toFixed(1);
+        }
+
+        // ─── Mode switching ───────────────────────────────────────────────────────
+        const modeLabels = { magnet: 'Magnetism', repulsion: 'Repulsion', gravity: 'Gravity', vortex: 'Vortex', flow: 'Flow Field' };
+        const modeIds = { magnet: 'btn-magnet', repulsion: 'btn-repulse', gravity: 'btn-gravity', vortex: 'btn-vortex', flow: 'btn-flow' };
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('hud-field').textContent = mode;
+            document.getElementById('field-name').textContent = FIELD_CONFIG[mode].name;
+            document.getElementById('field-desc').textContent = FIELD_CONFIG[mode].desc;
+
+            // Update body class for cursor
+            document.body.className = mode === 'repulsion' ? 'repulse-mode' : mode === 'gravity' ? 'gravity-mode' : '';
+
+            // Update button states
+            Object.entries(modeIds).forEach(([k, id]) => {
+                const btn = document.getElementById(id);
+                btn.className = `mode-btn${k === mode ? ' active' : ''} ${k === 'repulsion' ? 'repulse' : k === 'gravity' ? 'gravity' : ''}`.trim();
+            });
+        }
+
+        // ─── Shockwave ───────────────────────────────────────────────────────────
+        function spawnShockwave(x, y) {
+            const sw = document.createElement('div');
+            sw.className = 'shockwave';
+            sw.style.cssText = `left:${x}px;top:${y}px;width:0;height:0;`;
+            document.body.appendChild(sw);
+            requestAnimationFrame(() => { sw.classList.add('fire'); });
+            setTimeout(() => sw.remove(), 700);
+
+            // Apply burst force to bodies
+            bodies.forEach(body => {
+                const d = body.pos.sub(new Vec2(x, y));
+                const dist = d.mag();
+                if (dist < 500 && dist > 0) {
+                    const f = d.norm().scale(1800 * Math.max(0, 1 - dist / 500));
+                    body.vel = body.vel.add(f.scale(1 / body.mass));
+                }
+            });
+        }
+
+        // ─── Events ───────────────────────────────────────────────────────────────
+        document.addEventListener('mousemove', e => {
+            cursor.set(e.clientX, e.clientY);
+            document.getElementById('cursor-ring').style.left = e.clientX + 'px';
+            document.getElementById('cursor-ring').style.top = e.clientY + 'px';
+            document.getElementById('cursor-dot').style.left = e.clientX + 'px';
+            document.getElementById('cursor-dot').style.top = e.clientY + 'px';
+        }, { passive: true });
+
+        document.addEventListener('click', e => {
+            if (e.target.closest('.mode-strip') || e.target.closest('.mode-btn')) return;
+            spawnShockwave(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('scroll', () => {
+            const hint = document.getElementById('scroll-hint');
+            if (window.scrollY > 40) hint.classList.add('hidden');
+        }, { passive: true });
+
+        window.addEventListener('resize', () => { resizeCanvas(); updateRestPositions(); });
+
+        // ─── Boot ─────────────────────────────────────────────────────────────────
+        window.addEventListener('DOMContentLoaded', () => {
+            resizeCanvas();
+            buildGrid();
+            // Wait for layout
+            setTimeout(() => {
+                updateRestPositions();
+                requestAnimationFrame(step);
+            }, 80);
+        });
+    </script>
+</body>
+
+</html>

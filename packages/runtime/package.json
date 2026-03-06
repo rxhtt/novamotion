@@ -1,0 +1,41 @@
+{
+    "name": "@novamotion/runtime",
+    "version": "0.1.0",
+    "description": "NovaMotion runtime — engine bootstrap, plugin loader, and system scheduler",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "import": "./dist/index.js",
+            "require": "./dist/index.cjs",
+            "types": "./dist/index.d.ts"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite build --watch",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@novamotion/shared": "workspace:*",
+        "@novamotion/physics": "workspace:*",
+        "@novamotion/core": "workspace:*",
+        "@novamotion/renderer": "workspace:*"
+    },
+    "devDependencies": {
+        "vite": "^5.2.0",
+        "vite-plugin-dts": "^3.9.0",
+        "typescript": "^5.4.0"
+    },
+    "keywords": [
+        "runtime",
+        "bootstrap",
+        "scheduler"
+    ],
+    "license": "MIT",
+    "sideEffects": false
+}

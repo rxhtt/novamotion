@@ -1,0 +1,39 @@
+{
+    "name": "@novamotion/physics",
+    "version": "0.1.0",
+    "description": "NovaMotion Physics Engine - vector math, forces, springs, constraints",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "import": "./dist/index.js",
+            "require": "./dist/index.cjs",
+            "types": "./dist/index.d.ts"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite build --watch",
+        "test": "vitest run",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "vite": "^5.2.0",
+        "vite-plugin-dts": "^3.9.0",
+        "vitest": "^1.4.0",
+        "typescript": "^5.4.0"
+    },
+    "keywords": [
+        "physics",
+        "simulation",
+        "vectors",
+        "forces",
+        "springs"
+    ],
+    "license": "MIT",
+    "sideEffects": false
+}

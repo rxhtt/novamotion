@@ -1,0 +1,15 @@
+{
+    "name": "novamotion-playground",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Interactive NovaMotion playground and demo",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview"
+    },
+    "devDependencies": {
+        "vite": "^5.2.0",
+        "typescript": "^5.4.0"
+    }
+}

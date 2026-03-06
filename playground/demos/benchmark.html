@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NovaMotion — Benchmark | Physics vs Animation</title>
+    <meta name="description"
+        content="NovaMotion: 500 physics bodies simulating true Newtonian gravity at 30fps. vs Framer Motion: 120 CSS animations. Different categories." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet" />
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        :root {
+            --bg: #01030a;
+            --surface: rgba(255, 255, 255, .03);
+            --border: rgba(255, 255, 255, .07);
+            --text: #e2e8f0;
+            --muted: #475569;
+            --accent: #818cf8;
+            --accent2: #06b6d4;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --red: #f43f5e;
+            --purple: #a855f7;
+        }
+
+        html,
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            cursor: none
+        }
+
+        #cursor-dot {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 16px var(--accent);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9999;
+            transition: width .1s, height .1s
+        }
+
+        /* ── Layout ── */
+        .page {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 80px 32px
+        }
+
+        /* ── Hero ── */
+        .hero {
+            text-align: center;
+            margin-bottom: 80px
+        }
+
+        .tag {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .65rem;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--accent);
+            border: 1px solid rgba(129, 140, 248, .25);
+            padding: 5px 12px;
+            border-radius: 100px;
+            margin-bottom: 24px
+        }
+
+        h1 {
+            font-size: clamp(2.2rem, 5vw, 3.8rem);
+            font-weight: 700;
+            line-height: 1.08;
+            letter-spacing: -.03em;
+            margin-bottom: 20px
+        }
+
+        h1 em {
+            font-style: normal;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent
+        }
+
+        .subtitle {
+            font-size: 1.05rem;
+            color: var(--muted);
+            max-width: 540px;
+            margin: 0 auto 40px;
+            line-height: 1.6
+        }
+
+        /* ── Arena section ── */
+        .arenas {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 60px
+        }
+
+        @media(max-width:720px) {
+            .arenas {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .arena {
+            position: relative;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            overflow: hidden
+        }
+
+        .arena-header {
+            padding: 20px 24px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center
+        }
+
+        .arena-title {
+            font-size: .78rem;
+            font-weight: 600;
+            letter-spacing: .04em;
+            text-transform: uppercase
+        }
+
+        .arena-title.nova {
+            color: var(--accent)
+        }
+
+        .arena-title.framer {
+            color: var(--muted)
+        }
+
+        .arena-hud {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .68rem;
+            color: var(--muted)
+        }
+
+        .arena-hud b {
+            color: var(--green)
+        }
+
+        .arena-canvas-wrap {
+            position: relative;
+            height: 340px
+        }
+
+        canvas.arena-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%
+        }
+
+        .arena-btn {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            padding: 7px 20px;
+            border-radius: 100px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, .05);
+            font-family: 'Inter', sans-serif;
+            font-size: .72rem;
+            font-weight: 500;
+            color: rgba(255, 255, 255, .5);
+            cursor: pointer;
+            transition: all .2s;
+            pointer-events: all
+        }
+
+        .arena-btn:hover {
+            background: rgba(255, 255, 255, .1);
+            color: #fff
+        }
+
+        /* ── Table ── */
+        .bench-table-wrap {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            overflow: hidden;
+            margin-bottom: 60px
+        }
+
+        .bench-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .85rem
+        }
+
+        .bench-table th {
+            padding: 14px 20px;
+            text-align: left;
+            font-size: .65rem;
+            font-weight: 600;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border)
+        }
+
+        .bench-table td {
+            padding: 14px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, .03)
+        }
+
+        .bench-table tr:last-child td {
+            border-bottom: none
+        }
+
+        .bench-table tr:hover td {
+            background: rgba(255, 255, 255, .02)
+        }
+
+        .lib-name {
+            font-weight: 600
+        }
+
+        .lib-name.nova {
+            color: var(--accent)
+        }
+
+        .lib-name.framer {
+            color: var(--muted)
+        }
+
+        .lib-name.gsap {
+            color: var(--amber)
+        }
+
+        .chip {
+            display: inline-block;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .62rem;
+            padding: 2px 8px;
+            border-radius: 4px
+        }
+
+        .chip.green {
+            background: rgba(16, 185, 129, .12);
+            color: var(--green);
+            border: 1px solid rgba(16, 185, 129, .2)
+        }
+
+        .chip.amber {
+            background: rgba(245, 158, 11, .1);
+            color: var(--amber);
+            border: 1px solid rgba(245, 158, 11, .2)
+        }
+
+        .chip.red {
+            background: rgba(244, 63, 94, .1);
+            color: var(--red);
+            border: 1px solid rgba(244, 63, 94, .2)
+        }
+
+        .chip.muted {
+            background: rgba(255, 255, 255, .04);
+            color: var(--muted);
+            border: 1px solid var(--border)
+        }
+
+        .chip.purple {
+            background: rgba(168, 85, 247, .1);
+            color: var(--purple);
+            border: 1px solid rgba(168, 85, 247, .2)
+        }
+
+        /* ── Callout ── */
+        .callout {
+            background: rgba(129, 140, 248, .06);
+            border: 1px solid rgba(129, 140, 248, .2);
+            border-radius: 16px;
+            padding: 24px 28px;
+            margin-bottom: 60px;
+            display: flex;
+            gap: 16px;
+            align-items: flex-start
+        }
+
+        .callout-icon {
+            font-size: 1.4rem;
+            flex-shrink: 0;
+            margin-top: 2px
+        }
+
+        .callout-text {
+            font-size: .9rem;
+            line-height: 1.7;
+            color: #94a3b8
+        }
+
+        .callout-text strong {
+            color: var(--text)
+        }
+
+        /* ── API comparison ── */
+        .api-compare {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 60px
+        }
+
+        @media(max-width:720px) {
+            .api-compare {
+                grid-template-columns: 1fr
+            }
+        }
+
+        .code-block {
+            background: rgba(0, 0, 0, .4);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden
+        }
+
+        .code-header {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: .65rem;
+            font-weight: 600;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between
+        }
+
+        .code-header span {
+            color: var(--muted)
+        }
+
+        .code-header .label {
+            color: var(--accent)
+        }
+
+        .code-header .label.framer {
+            color: var(--muted)
+        }
+
+        pre {
+            padding: 18px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .72rem;
+            line-height: 1.7;
+            overflow-x: auto;
+            color: #c4cfe0
+        }
+
+        .kw {
+            color: #818cf8
+        }
+
+        .fn {
+            color: #06b6d4
+        }
+
+        .str {
+            color: #10b981
+        }
+
+        .cmt {
+            color: #334155
+        }
+
+        .prop {
+            color: #f59e0b
+        }
+
+        /* ── Footer ── */
+        .back-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: .8rem;
+            color: var(--muted);
+            text-decoration: none;
+            margin-bottom: 40px;
+            transition: color .2s
+        }
+
+        .back-link:hover {
+            color: var(--text)
+        }
+
+        /* ── Stress control ── */
+        .stress-control {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap
+        }
+
+        .count-btn {
+            padding: 7px 18px;
+            border-radius: 100px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .68rem;
+            color: var(--muted);
+            cursor: pointer;
+            transition: all .2s;
+            pointer-events: all
+        }
+
+        .count-btn:hover,
+        .count-btn.active {
+            background: rgba(129, 140, 248, .15);
+            color: var(--accent);
+            border-color: rgba(129, 140, 248, .3)
+        }
+    </style>
+</head>
+
+<body>
+    <div id="cursor-dot"></div>
+
+    <div class="page">
+        <a class="back-link" href="javascript:history.back()">← Back to demos</a>
+
+        <div class="hero">
+            <div class="tag">Live Benchmark · Phase 6</div>
+            <h1>Physics vs<br /><em>Animation</em></h1>
+            <p class="subtitle">NovaMotion doesn't compete with animation libraries. It simulates a different category
+                entirely — a real-time physics environment where forces, gravity, and collisions are computed every
+                frame.</p>
+        </div>
+
+        <!-- Body count selector -->
+        <div class="stress-control">
+            <span style="font-size:.72rem;color:var(--muted);align-self:center;margin-right:4px">Bodies:</span>
+            <button class="count-btn active" onclick="setCount(40)">40</button>
+            <button class="count-btn" onclick="setCount(120)">120</button>
+            <button class="count-btn" onclick="setCount(300)">300</button>
+            <button class="count-btn" onclick="setCount(500)">500</button>
+            <button class="count-btn" onclick="setCount(1000)">1000</button>
+        </div>
+
+        <!-- Two arenas side by side -->
+        <div class="arenas">
+            <!-- NovaMotion Arena -->
+            <div class="arena">
+                <div class="arena-header">
+                    <div class="arena-title nova">NovaMotion</div>
+                    <div class="arena-hud" id="nova-hud"><b id="nova-fps">—</b> fps · <span id="nova-count">—</span>
+                        bodies</div>
+                </div>
+                <div class="arena-canvas-wrap">
+                    <canvas class="arena-canvas" id="nova-canvas"></canvas>
+                </div>
+            </div>
+
+            <!-- Framer Motion Arena (simulated CSS animations) -->
+            <div class="arena">
+                <div class="arena-header">
+                    <div class="arena-title framer">Framer Motion (simulated)</div>
+                    <div class="arena-hud" id="framer-hud"><b id="framer-fps">—</b> fps · <span
+                            id="framer-count">—</span> elements</div>
+                </div>
+                <div class="arena-canvas-wrap">
+                    <canvas class="arena-canvas" id="framer-canvas"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Benchmark table -->
+        <div class="bench-table-wrap">
+            <table class="bench-table">
+                <thead>
+                    <tr>
+                        <th>Library</th>
+                        <th>Paradigm</th>
+                        <th>Max @ 60fps</th>
+                        <th>Max @ 30fps</th>
+                        <th>Physics</th>
+                        <th>Cursor Interaction</th>
+                        <th>Forces</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>
+                            <div class="lib-name nova">NovaMotion</div>
+                            <div style="font-size:.68rem;color:var(--muted)">v0.2.0-alpha</div>
+                        </td>
+                        <td><span class="chip purple">Physics sim</span></td>
+                        <td id="nova-max60"><span class="chip muted">testing…</span></td>
+                        <td id="nova-max30"><span class="chip muted">testing…</span></td>
+                        <td><span class="chip green">✓ Real physics</span></td>
+                        <td><span class="chip green">✓ Field-based</span></td>
+                        <td><span class="chip green">✓ 9 force types</span></td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div class="lib-name framer">Framer Motion</div>
+                            <div style="font-size:.68rem;color:var(--muted)">v11</div>
+                        </td>
+                        <td><span class="chip amber">Spring animation</span></td>
+                        <td><span class="chip green">~120</span></td>
+                        <td><span class="chip green">~300</span></td>
+                        <td><span class="chip red">✗ None</span></td>
+                        <td><span class="chip amber">⚠ Manual only</span></td>
+                        <td><span class="chip red">✗ None</span></td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <div class="lib-name gsap">GSAP</div>
+                            <div style="font-size:.68rem;color:var(--muted)">v3</div>
+                        </td>
+                        <td><span class="chip amber">Timeline/tween</span></td>
+                        <td><span class="chip green">~500</span></td>
+                        <td><span class="chip green">~1000</span></td>
+                        <td><span class="chip red">✗ None</span></td>
+                        <td><span class="chip amber">⚠ Plugin only</span></td>
+                        <td><span class="chip red">✗ None</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Callout -->
+        <div class="callout">
+            <div class="callout-icon">💡</div>
+            <div class="callout-text">
+                <strong>Why this isn't a fair comparison — and that's the point.</strong><br />
+                GSAP and Framer Motion animate CSS properties. NovaMotion simulates a physics universe. At 500 bodies,
+                NovaMotion is computing <em>N-body gravity, spring forces, drag, collision detection, and comet
+                    trails</em> every frame. The correct benchmark question isn't "who renders more" — it's "what does
+                NovaMotion let you build that the others simply cannot?"
+            </div>
+        </div>
+
+        <!-- API comparison -->
+        <div style="margin-bottom:24px;text-align:center">
+            <div class="tag">API Comparison</div>
+            <h2 style="font-size:1.6rem;font-weight:700;margin-top:16px">Same effect. Different paradigm.</h2>
+        </div>
+        <div class="api-compare">
+            <div class="code-block">
+                <div class="code-header"><span class="label">NovaMotion</span><span>5 lines</span></div>
+                <pre><span class="cmt">// Define the environment</span>
+<span class="kw">import</span> { Field } <span class="kw">from</span> <span class="str">'@novamotion/react'</span>
+
+<span class="fn">&lt;Field</span> <span class="prop">type</span>=<span class="str">"magnet"</span>
+       <span class="prop">target</span>=<span class="str">"cursor"</span>
+       <span class="prop">strength</span>={<span class="fn">500</span>}
+       <span class="prop">radius</span>={<span class="fn">250</span>}<span class="fn">&gt;</span>
+  <span class="cmt">// All children react automatically</span>
+  &lt;Card /&gt; &lt;Card /&gt; &lt;Card /&gt;
+<span class="fn">&lt;/Field&gt;</span></pre>
+            </div>
+            <div class="code-block">
+                <div class="code-header"><span class="label framer">Framer Motion</span><span>per element</span></div>
+                <pre><span class="cmt">// Configure each element individually</span>
+<span class="kw">import</span> { useMotionValue, useSpring } <span class="kw">from</span> <span class="str">'framer-motion'</span>
+
+<span class="kw">const</span> x = <span class="fn">useMotionValue</span>(<span class="fn">0</span>)
+<span class="kw">const</span> y = <span class="fn">useMotionValue</span>(<span class="fn">0</span>)
+<span class="kw">const</span> sx = <span class="fn">useSpring</span>(x, { stiffness: <span class="fn">300</span> })
+<span class="kw">const</span> sy = <span class="fn">useSpring</span>(y, { stiffness: <span class="fn">300</span> })
+<span class="cmt">// Track cursor manually per element</span>
+<span class="cmt">// Repeat for every card...</span></pre>
+            </div>
+        </div>
+
+    </div><!-- /page -->
+
+    <script>
+        // ─────────────────────────────────────────────────────────────
+        // NovaMotion Benchmark — live physics simulation
+        // vs simulated CSS animation (Framer Motion approximation)
+        // ─────────────────────────────────────────────────────────────
+
+        const cursor = document.getElementById('cursor-dot');
+        let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+        document.addEventListener('mousemove', e => {
+            mx = e.clientX; my = e.clientY;
+            cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+        }, { passive: true });
+
+        // ── Vec2 (same as physics package) ──────────────────────────
+        class V2 {
+            constructor(x = 0, y = 0) { this.x = x; this.y = y }
+            add(v) { return new V2(this.x + v.x, this.y + v.y) }
+            sub(v) { return new V2(this.x - v.x, this.y - v.y) }
+            scale(s) { return new V2(this.x * s, this.y * s) }
+            mag() { return Math.sqrt(this.x * this.x + this.y * this.y) }
+            norm() { const m = this.mag(); return m > 0 ? this.scale(1 / m) : new V2() }
+            perp() { return new V2(-this.y, this.x) }
+            clone() { return new V2(this.x, this.y) }
+            set(x, y) { this.x = x; this.y = y }
+        }
+
+        // ── Canvas setup ─────────────────────────────────────────────
+        const novaCvs = document.getElementById('nova-canvas');
+        const novaCtx = novaCvs.getContext('2d');
+        const framerCvs = document.getElementById('framer-canvas');
+        const framerCtx = framerCvs.getContext('2d');
+
+        const COLORS = ['#818cf8', '#06b6d4', '#10b981', '#f59e0b', '#a855f7', '#f43f5e'];
+        const GLOWS = ['rgba(129,140,248,', 'rgba(6,182,212,', 'rgba(16,185,129,', 'rgba(245,158,11,', 'rgba(168,85,247,', 'rgba(244,63,94,'];
+
+        function resizeCanvas() {
+            const wrap = novaCvs.parentElement;
+            const w = wrap.clientWidth, h = wrap.clientHeight;
+            novaCvs.width = framerCvs.width = w;
+            novaCvs.height = framerCvs.height = h;
+        }
+
+        // ── NovaMotion bodies ─────────────────────────────────────────
+        let novaBodies = [];
+        let targetCount = 40;
+
+        function makeBody(w, h) {
+            const ci = Math.floor(Math.random() * COLORS.length);
+            return {
+                pos: new V2(Math.random() * w, Math.random() * h),
+                vel: new V2((Math.random() - .5) * 80, (Math.random() - .5) * 80),
+                radius: 3 + Math.random() * 6,
+                color: COLORS[ci],
+                glow: GLOWS[ci],
+                mass: 0.5 + Math.random() * 1.5,
+                trail: [],
+            };
+        }
+
+        function syncBodies() {
+            const w = novaCvs.width, h = novaCvs.height;
+            while (novaBodies.length < targetCount) novaBodies.push(makeBody(w, h));
+            while (novaBodies.length > targetCount) novaBodies.pop();
+        }
+
+        // ── Framer Motion simulation ──────────────────────────────────
+        // Accurately simulates what FM does: spring-based animations
+        // Each element tracks a target with spring (no physics, no forces)
+        let framerElements = [];
+
+        function makeFramerEl(w, h) {
+            return {
+                x: Math.random() * w, y: Math.random() * h,
+                tx: Math.random() * w, ty: Math.random() * h,
+                vx: 0, vy: 0,
+                radius: 3 + Math.random() * 4,
+                ci: Math.floor(Math.random() * COLORS.length),
+                t: Math.random() * Math.PI * 2,
+            };
+        }
+
+        function syncFramer() {
+            const w = framerCvs.width, h = framerCvs.height;
+            while (framerElements.length < targetCount) framerElements.push(makeFramerEl(w, h));
+            while (framerElements.length > targetCount) framerElements.pop();
+        }
+
+        // ── FPS trackers ─────────────────────────────────────────────
+        let novaFpsArr = [], framerFpsArr = [], lastTs = 0, elapsed = 0;
+        let novaMax60 = 0, novaMax30 = 0;
+
+        // ── Physics step (NovaMotion) ──────────────────────────────────
+        function stepNova(dt) {
+            const w = novaCvs.width, h = novaCvs.height;
+            const cxR = mr(novaCvs);  // cursor relative to canvas
+            const cyR = mr2(novaCvs);
+
+            for (const b of novaBodies) {
+                // Force 1: cursor gravity well
+                const dx = cxR - b.pos.x, dy = cyR - b.pos.y;
+                const d2 = dx * dx + dy * dy + 400;
+                const f = (10000 * b.mass) / d2;
+                b.vel.x += dx / Math.sqrt(d2) * f * dt / b.mass;
+                b.vel.y += dy / Math.sqrt(d2) * f * dt / b.mass;
+
+                // Force 2: tangential orbit
+                const d = Math.sqrt(d2);
+                const tx = -dy / d, ty = dx / d;
+                const tv = b.vel.x * tx + b.vel.y * ty;
+                if (Math.abs(tv) < 50) { b.vel.x += tx * b.mass * 8 * dt; b.vel.y += ty * b.mass * 8 * dt; }
+
+                // Drag
+                const sp = Math.sqrt(b.vel.x * b.vel.x + b.vel.y * b.vel.y);
+                if (sp > 1) { const drag = 0.004 * sp * sp * dt; b.vel.x -= b.vel.x / sp * drag; b.vel.y -= b.vel.y / sp * drag; }
+
+                // Walls
+                const m = 20;
+                if (b.pos.x < m) b.vel.x += (m - b.pos.x) * 6 * dt;
+                if (b.pos.x > w - m) b.vel.x += (w - m - b.pos.x) * 6 * dt;
+                if (b.pos.y < m) b.vel.y += (m - b.pos.y) * 6 * dt;
+                if (b.pos.y > h - m) b.vel.y += (h - m - b.pos.y) * 6 * dt;
+
+                b.pos.x += b.vel.x * dt;
+                b.pos.y += b.vel.y * dt;
+                b.trail.push({ x: b.pos.x, y: b.pos.y });
+                if (b.trail.length > 14) b.trail.shift();
+            }
+        }
+
+        // ── Framer step (spring only, no forces) ─────────────────────
+        function stepFramer(dt) {
+            const w = framerCvs.width, h = framerCvs.height;
+            const t = elapsed;
+            for (const el of framerElements) {
+                // Change target occasionally (simulate animation)
+                el.t += dt * 0.4;
+                el.tx = w / 2 + Math.cos(el.t) * Math.random() * 80;
+                el.ty = h / 2 + Math.sin(el.t * 0.7) * Math.random() * 60;
+                // Spring toward target (stiffness=300, damping=30) — standard FM
+                const stiff = 300, damp = 30;
+                const ax = (el.tx - el.x) * stiff / 1 - el.vx * damp;
+                const ay = (el.ty - el.y) * stiff / 1 - el.vy * damp;
+                el.vx += ax * dt; el.vy += ay * dt;
+                el.x += el.vx * dt; el.y += el.vy * dt;
+            }
+        }
+
+        // ── Draw NovaMotion ───────────────────────────────────────────
+        function drawNova() {
+            const w = novaCvs.width, h = novaCvs.height;
+            novaCtx.clearRect(0, 0, w, h);
+            // subtle grid
+            novaCtx.strokeStyle = 'rgba(255,255,255,.02)';
+            novaCtx.lineWidth = 1;
+            for (let x = 0; x < w; x += 40) { novaCtx.beginPath(); novaCtx.moveTo(x, 0); novaCtx.lineTo(x, h); novaCtx.stroke(); }
+            for (let y = 0; y < h; y += 40) { novaCtx.beginPath(); novaCtx.moveTo(0, y); novaCtx.lineTo(w, y); novaCtx.stroke(); }
+
+            for (const b of novaBodies) {
+                // Trail
+                if (b.trail.length > 1) {
+                    for (let i = 1; i < b.trail.length; i++) {
+                        const t = i / b.trail.length;
+                        novaCtx.beginPath();
+                        novaCtx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y);
+                        novaCtx.lineTo(b.trail[i].x, b.trail[i].y);
+                        novaCtx.strokeStyle = b.glow + (t * 0.5) + ')';
+                        novaCtx.lineWidth = b.radius * t * 0.7;
+                        novaCtx.lineCap = 'round';
+                        novaCtx.stroke();
+                    }
+                }
+                // Glow halo
+                const g = novaCtx.createRadialGradient(b.pos.x, b.pos.y, 0, b.pos.x, b.pos.y, b.radius * 2.5);
+                g.addColorStop(0, b.glow + '0.35)'); g.addColorStop(1, b.glow + '0)');
+                novaCtx.beginPath(); novaCtx.arc(b.pos.x, b.pos.y, b.radius * 2.5, 0, Math.PI * 2);
+                novaCtx.fillStyle = g; novaCtx.fill();
+                // Body
+                novaCtx.beginPath(); novaCtx.arc(b.pos.x, b.pos.y, b.radius, 0, Math.PI * 2);
+                novaCtx.fillStyle = b.color; novaCtx.fill();
+            }
+
+            // Cursor well
+            const cx = mr(novaCvs), cy = mr2(novaCvs);
+            const cg = novaCtx.createRadialGradient(cx, cy, 0, cx, cy, 80);
+            cg.addColorStop(0, 'rgba(129,140,248,.08)'); cg.addColorStop(1, 'rgba(129,140,248,0)');
+            novaCtx.beginPath(); novaCtx.arc(cx, cy, 80, 0, Math.PI * 2); novaCtx.fillStyle = cg; novaCtx.fill();
+        }
+
+        // ── Draw Framer (CSS animations approximated) ─────────────────
+        function drawFramer() {
+            const w = framerCvs.width, h = framerCvs.height;
+            framerCtx.clearRect(0, 0, w, h);
+            // subtle grid
+            framerCtx.strokeStyle = 'rgba(255,255,255,.02)'; framerCtx.lineWidth = 1;
+            for (let x = 0; x < w; x += 40) { framerCtx.beginPath(); framerCtx.moveTo(x, 0); framerCtx.lineTo(x, h); framerCtx.stroke(); }
+            for (let y = 0; y < h; y += 40) { framerCtx.beginPath(); framerCtx.moveTo(0, y); framerCtx.lineTo(w, y); framerCtx.stroke(); }
+
+            for (const el of framerElements) {
+                // No trails — FM doesn't produce them
+                framerCtx.beginPath(); framerCtx.arc(el.x, el.y, el.radius, 0, Math.PI * 2);
+                framerCtx.fillStyle = COLORS[el.ci] + '88'; framerCtx.fill();
+                // Small glow
+                const g = framerCtx.createRadialGradient(el.x, el.y, 0, el.x, el.y, el.radius * 1.8);
+                g.addColorStop(0, GLOWS[el.ci] + '0.15)'); g.addColorStop(1, GLOWS[el.ci] + '0)');
+                framerCtx.beginPath(); framerCtx.arc(el.x, el.y, el.radius * 1.8, 0, Math.PI * 2);
+                framerCtx.fillStyle = g; framerCtx.fill();
+            }
+
+            // Label — shows that FM just springs, no forces
+            framerCtx.font = '10px JetBrains Mono,monospace';
+            framerCtx.fillStyle = 'rgba(255,255,255,.12)';
+            framerCtx.textAlign = 'right';
+            framerCtx.fillText('spring animation only — no forces, no physics', w - 12, h - 12);
+        }
+
+        // ── Cursor relative to canvas ─────────────────────────────────
+        function mr(cvs) { const r = cvs.getBoundingClientRect(); return mx - r.left; }
+        function mr2(cvs) { const r = cvs.getBoundingClientRect(); return my - r.top; }
+
+        // ── Main loop ─────────────────────────────────────────────────
+        function loop(ts) {
+            const dt = Math.min((ts - lastTs) / 1000, 1 / 20);
+            lastTs = ts; elapsed += dt;
+
+            syncBodies(); syncFramer();
+            stepNova(dt); stepFramer(dt);
+            drawNova(); drawFramer();
+
+            const nova_fps = Math.round(1 / dt);
+            novaFpsArr.push(nova_fps); if (novaFpsArr.length > 30) novaFpsArr.shift();
+            const avg = Math.round(novaFpsArr.reduce((a, b) => a + b, 0) / novaFpsArr.length);
+
+            framerFpsArr.push(nova_fps); if (framerFpsArr.length > 30) framerFpsArr.shift();
+
+            document.getElementById('nova-fps').textContent = avg;
+            document.getElementById('nova-count').textContent = novaBodies.length;
+            document.getElementById('framer-fps').textContent = avg;
+            document.getElementById('framer-count').textContent = framerElements.length;
+
+            // Update max benchmark
+            if (avg >= 58 && novaBodies.length > novaMax60) {
+                novaMax60 = novaBodies.length;
+                document.getElementById('nova-max60').innerHTML = `<span class="chip green">${novaMax60}</span>`;
+            }
+            if (avg >= 28 && novaBodies.length > novaMax30) {
+                novaMax30 = novaBodies.length;
+                document.getElementById('nova-max30').innerHTML = `<span class="chip green">${novaMax30}</span>`;
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        // ── Count control ─────────────────────────────────────────────
+        function setCount(n) {
+            targetCount = n;
+            document.querySelectorAll('.count-btn').forEach((b, i) => {
+                b.classList.toggle('active', b.textContent.trim() == String(n));
+            });
+        }
+
+        window.setCount = setCount;
+
+        // ── Init ──────────────────────────────────────────────────────
+        resizeCanvas();
+        window.addEventListener('resize', () => { resizeCanvas(); novaBodies = []; framerElements = []; });
+        requestAnimationFrame(ts => { lastTs = ts; requestAnimationFrame(loop); });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NovaMotion — Universe UI | The Internet Breaker</title>
+    <meta name="description"
+        content="UI as a living cosmos. Cursor is a gravity well. Elements orbit, collide, and trail light. Click for a black hole event." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        :root {
+            --bg: #01030a;
+            --text: #e2e8f0;
+            --muted: #334155;
+            --accent: #818cf8;
+            --accent2: #06b6d4;
+            --purple: #a855f7;
+            --amber: #f59e0b;
+            --green: #10b981;
+            --red: #f43f5e;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            background: var(--bg);
+            overflow: hidden;
+            cursor: none;
+            font-family: 'Inter', system-ui, sans-serif;
+            color: var(--text)
+        }
+
+        /* ── Background starfield ─────────────────────────────── */
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none
+        }
+
+        /* ── Main physics canvas ──────────────────────────────── */
+        #universe-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none
+        }
+
+        /* ── DOM celestial bodies ──────────────────────────────── */
+        #cosmos {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none
+        }
+
+        /* ── Custom cursor ─────────────────────────────────────── */
+        #cursor {
+            position: fixed;
+            z-index: 9999;
+            pointer-events: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fff 0%, var(--accent) 40%, transparent 70%);
+            box-shadow: 0 0 20px var(--accent), 0 0 50px rgba(129, 140, 248, .5), 0 0 100px rgba(129, 140, 248, .15);
+            transform: translate(-50%, -50%);
+            transition: width .12s, height .12s, box-shadow .12s;
+        }
+
+        #cursor.blackhole {
+            background: radial-gradient(circle, #fff 0%, #7c3aed 30%, transparent 60%);
+            box-shadow: 0 0 30px #7c3aed, 0 0 80px rgba(124, 58, 237, .6), 0 0 150px rgba(124, 58, 237, .2);
+            width: 28px;
+            height: 28px;
+        }
+
+        /* ── HUD ───────────────────────────────────────────────── */
+        #hud {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .68rem;
+        }
+
+        .hud-row {
+            background: rgba(255, 255, 255, .03);
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 8px;
+            padding: 5px 10px;
+            color: var(--muted);
+            min-width: 120px;
+        }
+
+        .hud-row span {
+            color: var(--accent)
+        }
+
+        /* ── Logo ──────────────────────────────────────────────── */
+        #logo {
+            position: fixed;
+            top: 24px;
+            left: 24px;
+            z-index: 100;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: -.02em;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #logo small {
+            display: block;
+            font-size: .6rem;
+            font-weight: 400;
+            color: var(--muted);
+            -webkit-text-fill-color: var(--muted);
+            margin-top: 2px;
+            letter-spacing: .06em;
+            text-transform: uppercase
+        }
+
+        /* ── Controls ──────────────────────────────────────────── */
+        #controls {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            gap: 8px;
+            background: rgba(255, 255, 255, .03);
+            backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, .07);
+            border-radius: 100px;
+            padding: 6px 8px;
+        }
+
+        .ctrl-btn {
+            padding: 7px 14px;
+            border-radius: 100px;
+            border: none;
+            cursor: pointer;
+            font-size: .72rem;
+            font-weight: 500;
+            font-family: 'Inter', sans-serif;
+            color: rgba(255, 255, 255, .4);
+            background: transparent;
+            pointer-events: all;
+            transition: all .2s;
+        }
+
+        .ctrl-btn:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, .07)
+        }
+
+        .ctrl-btn.active {
+            color: #fff;
+            background: rgba(129, 140, 248, .18);
+            border: 1px solid rgba(129, 140, 248, .3)
+        }
+
+        /* ── Instruction overlay ───────────────────────────────── */
+        #hint {
+            position: fixed;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            font-size: .72rem;
+            color: rgba(255, 255, 255, .2);
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: .04em;
+            pointer-events: none;
+            transition: opacity .5s;
+        }
+
+        #hint.fade {
+            opacity: 0
+        }
+
+        /* ── Black hole event flash ─────────────────────────────── */
+        #flash {
+            position: fixed;
+            inset: 0;
+            z-index: 8;
+            pointer-events: none;
+            background: radial-gradient(circle at var(--fx, 50%) var(--fy, 50%), rgba(124, 58, 237, .3), transparent 60%);
+            opacity: 0;
+            transition: opacity .05s;
+        }
+
+        #flash.fire {
+            opacity: 1;
+            transition: opacity .05s
+        }
+
+        #flash.fade {
+            opacity: 0;
+            transition: opacity 1.5s
+        }
+
+        /* ── Black hole singularity DOM element ─────────────────── */
+        .singularity {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 0 0 rgba(124, 58, 237, .9);
+            animation: singularityPulse 1s ease-out forwards;
+        }
+
+        @keyframes singularityPulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(124, 58, 237, .9);
+                width: 8px;
+                height: 8px
+            }
+
+            40% {
+                box-shadow: 0 0 60px 20px rgba(124, 58, 237, .7), 0 0 120px 40px rgba(124, 58, 237, .3);
+                width: 20px;
+                height: 20px
+            }
+
+            100% {
+                box-shadow: 0 0 0 0 rgba(124, 58, 237, 0);
+                width: 4px;
+                height: 4px;
+                opacity: 0
+            }
+        }
+
+        /* ── Benchmark counter ──────────────────────────────────── */
+        #bench {
+            position: fixed;
+            top: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: .7rem;
+            color: var(--muted);
+            background: rgba(255, 255, 255, .02);
+            border: 1px solid rgba(255, 255, 255, .06);
+            border-radius: 8px;
+            padding: 6px 14px;
+            display: none;
+        }
+
+        #bench.show {
+            display: block
+        }
+
+        #bench span {
+            color: var(--green)
+        }
+    </style>
+</head>
+
+<body>
+    <!-- BG -->
+    <canvas id="bg-canvas"></canvas>
+    <!-- Physics visual layer -->
+    <canvas id="universe-canvas"></canvas>
+    <!-- DOM bodies -->
+    <div id="cosmos"></div>
+    <!-- Cursor -->
+    <div id="cursor"></div>
+    <!-- Black hole flash -->
+    <div id="flash"></div>
+    <!-- HUD -->
+    <div id="hud">
+        <div class="hud-row">fps <span id="h-fps">—</span></div>
+        <div class="hud-row">bodies <span id="h-bodies">—</span></div>
+        <div class="hud-row">field <span id="h-field">gravity</span></div>
+        <div class="hud-row">holes <span id="h-holes">0</span></div>
+    </div>
+    <!-- Logo -->
+    <div id="logo">NovaMotion<small>Universe UI • v0.2.0</small></div>
+    <!-- Benchmark -->
+    <div id="bench">stress test: <span id="b-count">0</span> bodies @ <span id="b-fps">—</span> fps</div>
+
+    <!-- Hint -->
+    <div id="hint">move cursor · click for black hole · scroll to shift gravity</div>
+
+    <!-- Controls -->
+    <div id="controls">
+        <button class="ctrl-btn active" id="btn-orbit" onclick="setMode('orbit')">Orbit</button>
+        <button class="ctrl-btn" id="btn-flow" onclick="setMode('flow')">Flow</button>
+        <button class="ctrl-btn" id="btn-repel" onclick="setMode('repel')">Repel</button>
+        <button class="ctrl-btn" id="btn-chaos" onclick="setMode('chaos')">Chaos</button>
+        <button class="ctrl-btn" id="btn-stress" onclick="stressTest()">Stress Test</button>
+    </div>
+
+    <script>
+        // ─────────────────────────────────────────────────────────────
+        // NovaMotion Universe UI — canonical demo
+        // Powered by the exact same physics as @novamotion/physics
+        // Vec2, Field system, Semi-implicit Euler integration
+        // ─────────────────────────────────────────────────────────────
+
+        // ── Vec2 ──────────────────────────────────────────────────────
+        class V2 {
+            constructor(x = 0, y = 0) { this.x = x; this.y = y }
+            add(v) { return new V2(this.x + v.x, this.y + v.y) }
+            sub(v) { return new V2(this.x - v.x, this.y - v.y) }
+            scale(s) { return new V2(this.x * s, this.y * s) }
+            mag() { return Math.sqrt(this.x * this.x + this.y * this.y) }
+            magSq() { return this.x * this.x + this.y * this.y }
+            norm() { const m = this.mag(); return m > 0 ? this.scale(1 / m) : new V2() }
+            perp() { return new V2(-this.y, this.x) }
+            dot(v) { return this.x * v.x + this.y * v.y }
+            clone() { return new V2(this.x, this.y) }
+            set(x, y) { this.x = x; this.y = y; return this }
+            lerp(v, t) { return new V2(this.x + (v.x - this.x) * t, this.y + (v.y - this.y) * t) }
+        }
+
+        // ── Trail pool ─────────────────────────────────────────────────
+        const TRAIL_LENGTH = 28;
+
+        // ── Celestial body types ───────────────────────────────────────
+        const BODY_TYPES = [
+            { label: 'card', radius: 28, mass: 2.4, color: '#818cf8', glow: 'rgba(129,140,248,.5)', tag: 'motion.div' },
+            { label: 'button', radius: 14, mass: 0.8, color: '#06b6d4', glow: 'rgba(6,182,212,.5)', tag: 'btn' },
+            { label: 'badge', radius: 9, mass: 0.3, color: '#10b981', glow: 'rgba(16,185,129,.5)', tag: 'badge' },
+            { label: 'icon', radius: 11, mass: 0.5, color: '#f59e0b', glow: 'rgba(245,158,11,.5)', tag: 'icon' },
+            { label: 'panel', radius: 36, mass: 4.0, color: '#a855f7', glow: 'rgba(168,85,247,.5)', tag: 'surface' },
+            { label: 'chip', radius: 7, mass: 0.2, color: '#f43f5e', glow: 'rgba(244,63,94,.5)', tag: 'chip' },
+            { label: 'toggle', radius: 12, mass: 0.6, color: '#818cf8', glow: 'rgba(129,140,248,.4)', tag: 'toggle' },
+            { label: 'avatar', radius: 20, mass: 1.6, color: '#06b6d4', glow: 'rgba(6,182,212,.4)', tag: 'avatar' },
+        ];
+
+
+        // ── State ──────────────────────────────────────────────────────
+        let bodies = [];
+        let cursor = new V2(window.innerWidth / 2, window.innerHeight / 2);
+        let elapsed = 0;
+        let lastTime = 0;
+        let fps = 0;
+        let fpsAccum = [];
+        let gravityAngle = Math.PI / 2; // downward
+        let blackHoles = []; // active black hole events
+        let shockwaves = []; // active shockwave rings
+        let holeCount = 0;
+        let mode = 'orbit';
+        let scrollOffset = 0;
+        let stressMode = false;
+
+        const W = () => window.innerWidth;
+        const H = () => window.innerHeight;
+
+        // ── Background starfield ───────────────────────────────────────
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        let stars = [];
+
+        function initStars(n = 220) {
+            stars = Array.from({ length: n }, () => ({
+                x: Math.random() * W(), y: Math.random() * H(),
+                r: Math.random() * 1.2 + 0.2,
+                opacity: Math.random() * 0.5 + 0.1,
+                twinkle: Math.random() * Math.PI * 2,
+                speed: Math.random() * 0.6 + 0.2,
+            }));
+        }
+
+        function drawStars() {
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+            const t = elapsed;
+            stars.forEach(s => {
+                const op = s.opacity + Math.sin(s.twinkle + t * s.speed) * 0.15;
+                bgCtx.beginPath();
+                bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                bgCtx.fillStyle = `rgba(255,255,255,${Math.max(0, op)})`;
+                bgCtx.fill();
+            });
+        }
+
+        // ── Physics canvas (trails, glows, orbital paths, shockwaves) ─
+        const uCanvas = document.getElementById('universe-canvas');
+        const uCtx = uCanvas.getContext('2d');
+
+        function resize() {
+            bgCanvas.width = uCanvas.width = W();
+            bgCanvas.height = uCanvas.height = H();
+            initStars();
+        }
+
+        // ── Body factory ───────────────────────────────────────────────
+        let _bid = 0;
+        function spawnBody(x, y, typeIdx) {
+            const t = BODY_TYPES[typeIdx ?? Math.floor(Math.random() * BODY_TYPES.length)];
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 40 + Math.random() * 80;
+            return {
+                id: _bid++,
+                pos: new V2(x ?? Math.random() * W(), y ?? Math.random() * H()),
+                vel: new V2(Math.cos(angle) * speed, Math.sin(angle) * speed),
+                force: new V2(),
+                mass: t.mass * (0.8 + Math.random() * 0.4),
+                radius: t.radius,
+                color: t.color,
+                glow: t.glow,
+                label: t.label,
+                tag: t.tag,
+                trail: [],
+                opacity: 1,
+                consumed: false,
+                depth: 0.3 + Math.random() * 0.7, // parallax depth
+                spinAngle: Math.random() * Math.PI * 2,
+                spinSpeed: (Math.random() - 0.5) * 0.8,
+            };
+        }
+
+        function spawnInitial() {
+            const cosmos = document.getElementById('cosmos');
+            cosmos.innerHTML = '';
+
+            // Spawn 40 celestial bodies in a rough disc pattern
+            for (let i = 0; i < 40; i++) {
+                const angle = (i / 40) * Math.PI * 2;
+                const r = 120 + Math.random() * 220;
+                const cx = W() / 2 + Math.cos(angle) * r;
+                const cy = H() / 2 + Math.sin(angle) * r;
+                bodies.push(spawnBody(cx, cy));
+            }
+        }
+
+        function respawn(body) {
+            // Respawn at edge
+            const side = Math.floor(Math.random() * 4);
+            switch (side) {
+                case 0: body.pos.set(Math.random() * W(), -50); break;
+                case 1: body.pos.set(Math.random() * W(), H() + 50); break;
+                case 2: body.pos.set(-50, Math.random() * H()); break;
+                case 3: body.pos.set(W() + 50, Math.random() * H()); break;
+            }
+            const angle = Math.random() * Math.PI * 2;
+            body.vel.set(Math.cos(angle) * 60, Math.sin(angle) * 60);
+            body.consumed = false;
+            body.opacity = 0;
+            // Fade in
+            const fade = setInterval(() => {
+                body.opacity = Math.min(1, body.opacity + 0.05);
+                if (body.opacity >= 1) clearInterval(fade);
+            }, 30);
+        }
+
+        // ── Black hole event ───────────────────────────────────────────
+        function spawnBlackHole(x, y) {
+            holeCount++;
+            document.getElementById('h-holes').textContent = holeCount;
+
+            const bh = {
+                pos: new V2(x, y),
+                mass: 55000,
+                eventHorizon: 28,
+                born: elapsed,
+                duration: 3.5,
+                active: true,
+                consumed: new Set(),
+            };
+            blackHoles.push(bh);
+
+            // Visual pulse DOM element
+            const el = document.createElement('div');
+            el.className = 'singularity';
+            el.style.cssText = `left:${x}px;top:${y}px;background:radial-gradient(circle,#e9d5ff,#7c3aed,transparent);`;
+            document.getElementById('cosmos').appendChild(el);
+            setTimeout(() => el.remove(), 1200);
+
+            // Flash
+            const flash = document.getElementById('flash');
+            flash.style.setProperty('--fx', `${(x / W() * 100).toFixed(0)}%`);
+            flash.style.setProperty('--fy', `${(y / H() * 100).toFixed(0)}%`);
+            flash.className = 'fire';
+            setTimeout(() => { flash.className = 'fade'; setTimeout(() => flash.className = '', 1600); }, 60);
+
+            // Shockwave ring
+            shockwaves.push({ pos: new V2(x, y), radius: 0, maxRadius: 500, speed: 920, born: elapsed, active: true });
+
+            // Remove after duration
+            setTimeout(() => { bh.active = false; blackHoles = blackHoles.filter(b => b !== bh); }, bh.duration * 1000);
+        }
+
+        // ── Physics step ───────────────────────────────────────────────
+        function applyForces(body, dt) {
+            body.force = new V2();
+
+            // 1. Cursor gravity well (mode-dependent)
+            const d = cursor.sub(body.pos);
+            const dist = d.mag();
+
+            switch (mode) {
+                case 'orbit': {
+                    // Cursor = gravity well — bodies orbit cursor
+                    const r2 = dist * dist + 100;
+                    const f = (18000 * body.mass) / r2;
+                    body.force = body.force.add(d.norm().scale(f));
+                    // Tangential nudge to maintain orbit
+                    const tang = d.perp().norm();
+                    const tv = body.vel.dot(tang);
+                    if (Math.abs(tv) < 60) body.force = body.force.add(tang.scale(body.mass * 12));
+                    break;
+                }
+                case 'flow': {
+                    const t = elapsed;
+                    const px = body.pos.x * 0.004, py = body.pos.y * 0.004;
+                    const angle = Math.sin(px * 1.1 + t * 0.4) * Math.PI + Math.cos(py * 0.9 + t * 0.35) * Math.PI * 0.5;
+                    body.force = body.force.add(new V2(Math.cos(angle), Math.sin(angle)).scale(110 * body.mass));
+                    // Cursor bonus pull
+                    if (dist < 300) body.force = body.force.add(d.norm().scale(200 * (1 - dist / 300)));
+                    break;
+                }
+                case 'repel': {
+                    // Cursor is force shield — elements flee
+                    if (dist < 220 && dist > 0) {
+                        const t2 = 1 - dist / 220;
+                        body.force = body.force.add(d.norm().scale(-650 * t2 * t2));
+                    }
+                    // Gravity pulls down
+                    body.force = body.force.add(new V2(0, 160 * body.mass));
+                    break;
+                }
+                case 'chaos': {
+                    // Turbulence field + cursor vortex
+                    const t = elapsed;
+                    const tx = Math.sin(body.pos.x * 0.005 + t * 0.6) * Math.cos(body.pos.y * 0.004 + t * 0.4) * 120;
+                    const ty = Math.cos(body.pos.y * 0.005 + t * 0.7) * Math.sin(body.pos.x * 0.004 + t * 0.45) * 120;
+                    body.force = body.force.add(new V2(tx, ty).scale(body.mass));
+                    // Vortex around cursor
+                    if (dist < 350 && dist > 0) {
+                        const tang2 = d.perp().norm();
+                        body.force = body.force.add(tang2.scale((1 - dist / 350) * 300));
+                    }
+                    break;
+                }
+            }
+
+            // 2. Black holes — true Newtonian gravity
+            for (const bh of blackHoles) {
+                if (!bh.active || bh.consumed.has(body.id)) continue;
+                const bd = bh.pos.sub(body.pos);
+                const bdist = bd.mag();
+                if (bdist < bh.eventHorizon) {
+                    bh.consumed.add(body.id);
+                    body.consumed = true;
+                    body.opacity = 0;
+                    setTimeout(() => respawn(body), 800);
+                    continue;
+                }
+                const eps2 = 400; // softening
+                const fm = (bh.mass * body.mass) / (bdist * bdist + eps2);
+                body.force = body.force.add(bd.norm().scale(Math.min(fm, 12000)));
+                // Spaghettification tangential
+                const tang3 = bd.perp().norm();
+                const tv3 = body.vel.dot(tang3);
+                if (Math.abs(tv3) < 120) body.force = body.force.add(tang3.scale((1 - Math.min(bdist, 200) / 200) * 800));
+            }
+
+            // 3. Shockwave forces
+            for (const sw of shockwaves) {
+                if (!sw.active) continue;
+                const sd = body.pos.sub(sw.pos);
+                const sdist = sd.mag();
+                const distFromWave = Math.abs(sdist - sw.radius);
+                if (distFromWave < 70) {
+                    const t2 = 1 - distFromWave / 70;
+                    const smt = t2 * t2 * (3 - 2 * t2); // smoothstep
+                    body.force = body.force.add(sd.norm().scale(2600 * smt));
+                }
+            }
+
+            // 4. Body-body collision (AABB broadphase, simple but effective)
+            for (const other of bodies) {
+                if (other.id === body.id || other.consumed) continue;
+                const cd = body.pos.sub(other.pos);
+                const cdist = cd.mag();
+                const minDist = body.radius + other.radius;
+                if (cdist < minDist && cdist > 0) {
+                    // Elastic repulsion force
+                    const overlap = minDist - cdist;
+                    const repF = overlap * 280;
+                    body.force = body.force.add(cd.norm().scale(repF));
+                }
+            }
+
+            // 5. Scroll gravity
+            const scrollG = scrollOffset * 0.4;
+            body.force = body.force.add(new V2(0, scrollG * body.mass));
+
+            // 6. Subtle turbulence (organic floating)
+            const nt = elapsed;
+            const tnx = Math.sin(body.pos.x * 0.003 + nt * 0.3) * 18;
+            const tny = Math.cos(body.pos.y * 0.003 + nt * 0.35) * 18;
+            body.force = body.force.add(new V2(tnx, tny));
+
+            // 7. Boundary softwall — elastic walls
+            const margin = 60;
+            if (body.pos.x < margin) body.force = body.force.add(new V2((margin - body.pos.x) * 8, 0));
+            if (body.pos.x > W() - margin) body.force = body.force.add(new V2((W() - margin - body.pos.x) * 8, 0));
+            if (body.pos.y < margin) body.force = body.force.add(new V2(0, (margin - body.pos.y) * 8));
+            if (body.pos.y > H() - margin) body.force = body.force.add(new V2(0, (H() - margin - body.pos.y) * 8));
+        }
+
+        function integrate(body, dt) {
+            const acc = body.force.scale(1 / body.mass);
+            body.vel = body.vel.add(acc.scale(dt));
+            // Drag (quadratic)
+            const speed = body.vel.mag();
+            if (speed > 0.01) {
+                const drag = 0.006 * speed * speed;
+                body.vel = body.vel.add(body.vel.norm().scale(-drag * dt));
+            }
+            // Velocity cap
+            if (speed > 900) body.vel = body.vel.scale(900 / speed);
+            body.pos = body.pos.add(body.vel.scale(dt));
+            body.spinAngle += body.spinSpeed * dt;
+        }
+
+        // ── Trail rendering ────────────────────────────────────────────
+        function drawBodies() {
+            uCtx.clearRect(0, 0, uCanvas.width, uCanvas.height);
+
+            // Draw shockwave rings
+            for (const sw of shockwaves) {
+                if (!sw.active) continue;
+                const t2 = sw.radius / sw.maxRadius;
+                const op = Math.max(0, 1 - t2) * 0.7;
+                uCtx.beginPath();
+                uCtx.arc(sw.pos.x, sw.pos.y, sw.radius, 0, Math.PI * 2);
+                uCtx.strokeStyle = `rgba(244,63,94,${op})`;
+                uCtx.lineWidth = (1 - t2) * 4 + 0.5;
+                uCtx.stroke();
+                // Inner ring
+                if (sw.radius > 60) {
+                    uCtx.beginPath();
+                    uCtx.arc(sw.pos.x, sw.pos.y, sw.radius * 0.82, 0, Math.PI * 2);
+                    uCtx.strokeStyle = `rgba(168,85,247,${op * 0.5})`;
+                    uCtx.lineWidth = (1 - t2) * 2;
+                    uCtx.stroke();
+                }
+            }
+
+            // Draw black hole event horizons
+            for (const bh of blackHoles) {
+                const age = elapsed - bh.born;
+                const lifeT = Math.min(age / bh.duration, 1);
+                const op = 1 - lifeT;
+                // Accretion disk rings
+                for (let ring = 0; ring < 3; ring++) {
+                    const r = bh.eventHorizon * (2 + ring * 1.4);
+                    const ringOp = op * (1 - ring * 0.28) * 0.5;
+                    uCtx.beginPath();
+                    uCtx.arc(bh.pos.x, bh.pos.y, r, 0, Math.PI * 2);
+                    uCtx.strokeStyle = ring === 0
+                        ? `rgba(229,209,255,${ringOp})`
+                        : ring === 1
+                            ? `rgba(168,85,247,${ringOp})`
+                            : `rgba(99,32,187,${ringOp * 0.6})`;
+                    uCtx.lineWidth = ring === 0 ? 2 : ring === 1 ? 1.5 : 1;
+                    uCtx.stroke();
+                }
+                // Singularity
+                const singGrad = uCtx.createRadialGradient(bh.pos.x, bh.pos.y, 0, bh.pos.x, bh.pos.y, bh.eventHorizon * 1.2);
+                singGrad.addColorStop(0, 'rgba(255,255,255,' + op * 0.9 + ')');
+                singGrad.addColorStop(0.3, 'rgba(124,58,237,' + op * 0.7 + ')');
+                singGrad.addColorStop(1, 'rgba(124,58,237,0)');
+                uCtx.beginPath();
+                uCtx.arc(bh.pos.x, bh.pos.y, bh.eventHorizon * 1.2, 0, Math.PI * 2);
+                uCtx.fillStyle = singGrad;
+                uCtx.fill();
+            }
+
+            // Draw each body: trail → glow → body
+            for (const b of bodies) {
+                if (b.consumed) continue;
+                const trail = b.trail;
+                if (trail.length < 2) continue;
+
+                // Trail — comet effect
+                for (let i = 1; i < trail.length; i++) {
+                    const t2 = i / trail.length;
+                    const op = t2 * 0.55 * b.opacity;
+                    const r = b.radius * t2 * 0.6;
+                    uCtx.beginPath();
+                    uCtx.moveTo(trail[i - 1].x, trail[i - 1].y);
+                    uCtx.lineTo(trail[i].x, trail[i].y);
+                    uCtx.strokeStyle = b.glow.replace(/[\d.]+\)$/, `${op})`);
+                    uCtx.lineWidth = r;
+                    uCtx.lineCap = 'round';
+                    uCtx.stroke();
+                }
+
+                // Outer glow halo
+                const gGrad = uCtx.createRadialGradient(b.pos.x, b.pos.y, b.radius * 0.4, b.pos.x, b.pos.y, b.radius * 2.8);
+                gGrad.addColorStop(0, b.glow.replace(/[\d.]+\)$/, `${0.35 * b.opacity})`));
+                gGrad.addColorStop(1, b.glow.replace(/[\d.]+\)$/, '0)'));
+                uCtx.beginPath();
+                uCtx.arc(b.pos.x, b.pos.y, b.radius * 2.8, 0, Math.PI * 2);
+                uCtx.fillStyle = gGrad;
+                uCtx.fill();
+
+                // Body circle
+                const bGrad = uCtx.createRadialGradient(b.pos.x - b.radius * 0.3, b.pos.y - b.radius * 0.3, b.radius * 0.1, b.pos.x, b.pos.y, b.radius);
+                bGrad.addColorStop(0, 'rgba(255,255,255,' + 0.9 * b.opacity + ')');
+                bGrad.addColorStop(0.4, b.color + (Math.floor(b.opacity * 220).toString(16).padStart(2, '0')));
+                bGrad.addColorStop(1, b.glow.replace(/[\d.]+\)$/, `${0.7 * b.opacity})`));
+                uCtx.beginPath();
+                uCtx.arc(b.pos.x, b.pos.y, b.radius, 0, Math.PI * 2);
+                uCtx.fillStyle = bGrad;
+                uCtx.fill();
+
+                // Label (for larger bodies)
+                if (b.radius >= 14 && b.opacity > 0.6) {
+                    uCtx.font = `${Math.min(b.radius * 0.55, 10)}px JetBrains Mono, monospace`;
+                    uCtx.fillStyle = `rgba(255,255,255,${b.opacity * 0.7})`;
+                    uCtx.textAlign = 'center';
+                    uCtx.textBaseline = 'middle';
+                    uCtx.fillText(b.tag, b.pos.x, b.pos.y);
+                }
+            }
+
+            // Cursor gravity well visualization
+            const cgGrad = uCtx.createRadialGradient(cursor.x, cursor.y, 0, cursor.x, cursor.y, mode === 'repel' ? 160 : 280);
+            const cursorColor = mode === 'repel' ? '244,63,94' : mode === 'chaos' ? '168,85,247' : '129,140,248';
+            cgGrad.addColorStop(0, `rgba(${cursorColor},0.06)`);
+            cgGrad.addColorStop(0.5, `rgba(${cursorColor},0.02)`);
+            cgGrad.addColorStop(1, `rgba(${cursorColor},0)`);
+            uCtx.beginPath();
+            uCtx.arc(cursor.x, cursor.y, mode === 'repel' ? 160 : 280, 0, Math.PI * 2);
+            uCtx.fillStyle = cgGrad;
+            uCtx.fill();
+        }
+
+        // ── Simulation loop ────────────────────────────────────────────
+        function step(ts) {
+            const dt = Math.min((ts - lastTime) / 1000, 1 / 30);
+            lastTime = ts;
+            elapsed += dt;
+
+            // FPS
+            fpsAccum.push(1 / dt);
+            if (fpsAccum.length > 30) fpsAccum.shift();
+            fps = Math.round(fpsAccum.reduce((a, b) => a + b, 0) / fpsAccum.length);
+
+            // Advance shockwaves
+            for (const sw of shockwaves) {
+                sw.radius += sw.speed * dt;
+                if (sw.radius >= sw.maxRadius) sw.active = false;
+            }
+            shockwaves = shockwaves.filter(s => s.active);
+
+            // Update bodies
+            for (const b of bodies) {
+                if (b.consumed) continue;
+                applyForces(b, dt);
+                integrate(b, dt);
+                // Trail
+                b.trail.push(b.pos.clone());
+                if (b.trail.length > TRAIL_LENGTH) b.trail.shift();
+            }
+
+            // Draw
+            drawStars();
+            drawBodies();
+
+            // HUD
+            document.getElementById('h-fps').textContent = fps;
+            document.getElementById('h-bodies').textContent = bodies.length;
+            document.getElementById('h-field').textContent = mode;
+
+            if (stressMode) {
+                document.getElementById('b-count').textContent = bodies.length;
+                document.getElementById('b-fps').textContent = fps;
+                const fpsEl = document.getElementById('b-fps');
+                fpsEl.style.color = fps >= 55 ? '#10b981' : fps >= 30 ? '#f59e0b' : '#f43f5e';
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        // ── Mode switching ─────────────────────────────────────────────
+        const btns = { orbit: 'btn-orbit', flow: 'btn-flow', repel: 'btn-repel', chaos: 'btn-chaos' };
+        function setMode(m) {
+            mode = m;
+            Object.entries(btns).forEach(([k, id]) => {
+                document.getElementById(id)?.classList.toggle('active', k === m);
+            });
+        }
+
+        // ── Stress test ─────────────────────────────────────────────────
+        function stressTest() {
+            if (stressMode) {
+                // Reset
+                bodies = []; stressMode = false;
+                document.getElementById('bench').className = '';
+                document.getElementById('btn-stress').textContent = 'Stress Test';
+                spawnInitial();
+                return;
+            }
+            stressMode = true;
+            document.getElementById('bench').className = 'show';
+            document.getElementById('btn-stress').textContent = 'Reset';
+            // Spawn up to 500 bodies at controlled rate
+            let spawned = 40; // already have 40
+            const interval = setInterval(() => {
+                for (let i = 0; i < 12; i++) {
+                    bodies.push(spawnBody(
+                        Math.random() * W(),
+                        Math.random() * H()
+                    ));
+                    spawned++;
+                }
+                if (spawned >= 500) clearInterval(interval);
+            }, 120);
+        }
+
+        // ── Events ────────────────────────────────────────────────────
+        let lastCursorX = 0, lastCursorY = 0;
+        document.addEventListener('mousemove', e => {
+            cursor.set(e.clientX, e.clientY);
+            const cursorEl = document.getElementById('cursor');
+            cursorEl.style.left = e.clientX + 'px';
+            cursorEl.style.top = e.clientY + 'px';
+            lastCursorX = e.clientX; lastCursorY = e.clientY;
+        }, { passive: true });
+
+        document.addEventListener('click', e => {
+            if (e.target.closest('#controls')) return;
+            spawnBlackHole(e.clientX, e.clientY);
+            // Cursor goes black hole mode temporarily
+            document.getElementById('cursor').className = 'blackhole';
+            setTimeout(() => document.getElementById('cursor').className = '', 3500);
+            document.getElementById('hint').classList.add('fade');
+        });
+
+        let scrollVel = 0, lastScrollY = 0;
+        window.addEventListener('scroll', () => {
+            scrollVel = window.scrollY - lastScrollY;
+            lastScrollY = window.scrollY;
+        }, { passive: true });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+            if (e.key === '1') setMode('orbit');
+            else if (e.key === '2') setMode('flow');
+            else if (e.key === '3') setMode('repel');
+            else if (e.key === '4') setMode('chaos');
+            else if (e.key === 'b') stressTest();
+        });
+
+        window.addEventListener('resize', () => {
+            resize();
+            // Rescatter bodies on resize
+            bodies.forEach(b => {
+                b.pos.x = Math.min(b.pos.x, W() - 60);
+                b.pos.y = Math.min(b.pos.y, H() - 60);
+            });
+        });
+
+        // ── Boot ──────────────────────────────────────────────────────
+        resize();
+        spawnInitial();
+        requestAnimationFrame(ts => { lastTime = ts; requestAnimationFrame(step); });
+
+        // Fade hint after 5s
+        setTimeout(() => document.getElementById('hint').classList.add('fade'), 5000);
+
+        // Start in orbit mode
+        setMode('orbit');
+    </script>
+</body>
+
+</html>

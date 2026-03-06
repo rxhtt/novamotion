@@ -1,0 +1,24 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "rootDir": "src",
+        "outDir": "dist",
+        "paths": {
+            "@novamotion/shared": [
+                "../shared/src/index.ts"
+            ],
+            "@novamotion/physics": [
+                "../physics/src/index.ts"
+            ],
+            "@novamotion/core": [
+                "../core/src/index.ts"
+            ],
+            "@novamotion/renderer": [
+                "../renderer/src/index.ts"
+            ]
+        }
+    },
+    "include": [
+        "src"
+    ]
+}

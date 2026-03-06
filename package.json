@@ -1,0 +1,55 @@
+{
+    "name": "novamotion-monorepo",
+    "version": "0.2.0-alpha",
+    "private": true,
+    "description": "NovaMotion — physics engine for UI. Forces, fields, and real-time simulation for DOM elements.",
+    "workspaces": [
+        "packages/*",
+        "playground"
+    ],
+    "scripts": {
+        "build": "npm run build --workspaces --if-present",
+        "build:physics": "npm run build -w packages/physics",
+        "build:core": "npm run build -w packages/core",
+        "build:renderer": "npm run build -w packages/renderer",
+        "build:react": "npm run build -w packages/react",
+        "build:devtools": "npm run build -w packages/devtools",
+        "build:cli": "npm run build -w packages/cli",
+        "dev": "npm run dev -w playground",
+        "test": "npm run test --workspaces --if-present",
+        "typecheck": "npm run typecheck --workspaces --if-present",
+        "lint": "eslint packages --ext .ts,.tsx",
+        "lint:fix": "eslint packages --ext .ts,.tsx --fix",
+        "clean": "rimraf packages/*/dist",
+        "prepublish": "npm run build"
+    },
+    "devDependencies": {
+        "@typescript-eslint/eslint-plugin": "^6.0.0",
+        "@typescript-eslint/parser": "^6.0.0",
+        "eslint": "^8.45.0",
+        "rimraf": "^5.0.0",
+        "typescript": "^5.4.0",
+        "vite": "^5.2.0",
+        "vitest": "^1.4.0"
+    },
+    "engines": {
+        "node": ">=18.0.0"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/novamotion/novamotion"
+    },
+    "keywords": [
+        "animation",
+        "physics",
+        "motion",
+        "ui",
+        "forces",
+        "typescript",
+        "dom",
+        "spring",
+        "magnetism",
+        "webgl"
+    ],
+    "license": "MIT"
+}
